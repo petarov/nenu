@@ -73,12 +73,12 @@ func writePost(post *Post, data []byte, templates *Templates) (err error) {
 		case strings.HasPrefix(line, "---"):
 			parsing = !parsing
 		case strings.HasPrefix(line, "title:"):
-			post.Title = strings.TrimSpace(line[7:])
+			post.Title = strings.TrimSpace(line[len("title:"):])
 			if len(post.Title) == 0 {
 				return errors.New("post title cannot be empty")
 			}
 		case strings.HasPrefix(line, "subtitle:"):
-			post.Subtitle = strings.TrimSpace(line[10:])
+			post.Subtitle = strings.TrimSpace(line[len("subtitle:"):])
 		case strings.HasPrefix(line, "summary:"):
 			post.Summary = strings.TrimSpace(line[8:])
 			// case strings.HasPrefix(line, "date:"):
@@ -87,7 +87,7 @@ func writePost(post *Post, data []byte, templates *Templates) (err error) {
 		// 		return
 		// 	}
 		case strings.HasPrefix(line, "publish:"):
-			post.IsPublish, err = strconv.ParseBool(line[9:])
+			post.IsPublish, err = strconv.ParseBool(strings.TrimSpace(line[len("publish:"):]))
 			if err != nil {
 				return
 			}
@@ -101,6 +101,10 @@ func writePost(post *Post, data []byte, templates *Templates) (err error) {
 				}
 			}
 		}
+	}
+
+	if err = scanner.Err(); err != nil {
+		return
 	}
 
 	if post.IsPublish {
@@ -162,7 +166,11 @@ func SpewPosts(templates *Templates) ([]*Post, error) {
 
 		if !file.IsDir() && isExtOk(ext) {
 			fmt.Println("|--> ", file.Name())
-			filenameClean := strings.ReplaceAll(file.Name(), ext, "")[11:]
+			filenameClean := strings.ReplaceAll(file.Name(), ext, "")
+			if len(filenameClean) < 11 {
+				return nil, fmt.Errorf("%s unexpected file name. YYYY-mm-dd-title required", file.Name())
+			}
+			filenameClean = filenameClean[11:]
 
 			post := new(Post)
 			post.filename = file.Name()
@@ -185,6 +193,10 @@ func SpewPosts(templates *Templates) ([]*Post, error) {
 
 			posts = append(posts, post)
 		}
+	}
+
+	if len(posts) == 0 {
+		return nil, fmt.Errorf("no markdown posts found in %s", path)
 	}
 
 	fmt.Println("| Generating posts...")

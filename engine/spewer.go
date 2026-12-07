@@ -97,7 +97,7 @@ func Spew() (err error) {
 
 	// copy web template resources
 	err = copy.Copy(config.ThemePath, config.OutputPath, copy.Options{
-		Skip: func(src string) (bool, error) {
+		Skip: func(_ os.FileInfo, src, _ string) (bool, error) {
 			for _, v := range templateNames {
 				if strings.HasSuffix(src, v) {
 					return true, nil

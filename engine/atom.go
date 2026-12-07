@@ -43,7 +43,6 @@ func SpewAtom(posts []*Post) error {
 	}
 	defer f.Close()
 
-	f.WriteString(atom)
-
-	return nil
+	_, err = f.WriteString(atom)
+	return err
 }
