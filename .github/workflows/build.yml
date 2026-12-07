@@ -1,60 +1,80 @@
 name: CI Build
 
-on: 
+on:
   workflow_dispatch:
   push:
     branches:
-      - "master"
+      - '**'
     paths:
-        - "**.go"
-        - ".github/workflows/**"
+      - 'README.md'
+      - '**.go'
+      - 'go.mod'
+      - 'go.sum'
+      - 'Makefile'
+      - 'config.yml.tpl'
+      - 'themes/**'
+      - '.github/workflows/*.yml'
+  pull_request:
 
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
 
 jobs:
   build:
     runs-on: ubuntu-latest
     strategy:
       matrix:
-        go: [ '1.23' ]
+        go: [ '1.26', '1.27' ]
     steps:
+      - name: Checkout code
+        uses: actions/checkout@v7
+
       - name: Set up Go v${{ matrix.go }}
-        uses: actions/setup-go@v4
+        uses: actions/setup-go@v7
         with:
           go-version: ${{ matrix.go }}
-
-      - name: Checkout code
-        uses: actions/checkout@v4
 
       - name: Install deps
         run: |
           go version
-          go get -v -d ./...
-
-      - name: Cache modules
-        uses: actions/cache@v3
-        with:
-          path: $GOPATH/pkg/mod
-          key: ${{ runner.os }}-go-${{ hashFiles('**/go.sum') }}
-          restore-keys: ${{ runner.os }}-go
+          go mod download && go mod verify
 
       - name: Vet code
-        run: go vet
+        run: go vet ./...
 
-      - name: Build binaries
-        run: |
-          GOOS=linux GOARCH=amd64 go build -ldflags "-s" -o nenu_linux_amd64
-          GOOS=linux GOARCH=arm64 go build -ldflags "-s" -o nenu_linux_arm64
-          GOOS=darwin GOARCH=amd64 go build -ldflags "-s" -o nenu_darwin_amd64
-          GOOS=windows GOARCH=amd64 go build -ldflags "-s" -o nenu_windows_amd64.exe
+      - name: Test
+        run: go test ./...
 
-      - name: Prepare release
-        run: zip -r nenu-bin.zip nenu_* config.yml.tpl LICENSE themes/
-      
-      - name: Upload release
-        uses: "marvinpinto/action-automatic-releases@latest"
+      - name: Build
+        run: make build
+
+  release:
+    needs: build
+    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/master'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v7
+
+      - name: Set up Go v1.26
+        uses: actions/setup-go@v7
         with:
-          repo_token: "${{ secrets.GITHUB_TOKEN }}"
-          automatic_release_tag: "latest"
-          prerelease: false
-          title: "Latest Build"
-          files: nenu-bin.zip
+          go-version: '1.26'
+
+      - name: Build release files
+        run: |
+          make dist
+          cd dist
+          zip -r ../nenu-bin.zip nenu_* README.md config.yml.tpl LICENSE themes
+
+      - name: Upload release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if gh release view latest >/dev/null 2>&1; then
+            gh release delete latest --cleanup-tag --yes
+          fi
+          gh release create latest nenu-bin.zip --title "Latest Build" --target "$GITHUB_SHA"

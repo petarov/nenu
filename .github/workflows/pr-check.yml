@@ -1,26 +1,22 @@
 name: Check_PR
 
-on: [ pull_request_target ]
+on: [ pull_request ]
 
 jobs:
   build:
     runs-on: ubuntu-latest
     strategy:
       matrix:
-        go: [ '1.23' ]
+        go: [ '1.26' ]
     steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
       - name: Set up Go v${{ matrix.go }}
         uses: actions/setup-go@v4
         with:
           go-version: ${{ matrix.go }}
 
-      - name: Checkout code
-        uses: actions/checkout@v4
-
-      - name: Install deps
-        run: |
-          go version
-          go get -v -d ./...
       - name: Cache modules
         uses: actions/cache@v3
         with:
@@ -28,8 +24,13 @@ jobs:
           key: ${{ runner.os }}-go-${{ hashFiles('**/go.sum') }}
           restore-keys: ${{ runner.os }}-go
 
+      - name: Install deps
+        run: |
+          go version
+          go mod download
+
       - name: Vet code
-        run: go vet
+        run: go vet ./...
 
       - name: Try building
-        run: go build -v .
+        run: make build
