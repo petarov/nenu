@@ -3,7 +3,7 @@ name: CI Release
 on:
   push:
     tags:
-      - '**'
+      - 'v[0-9]*'
 
 permissions:
   contents: write
@@ -11,17 +11,14 @@ permissions:
 jobs:
   release:
     runs-on: ubuntu-latest
-    strategy:
-      matrix:
-        go: [ '1.26' ]
     steps:
       - name: Checkout code
         uses: actions/checkout@v7
 
-      - name: Set up Go v${{ matrix.go }}
+      - name: Set up Go v1.26
         uses: actions/setup-go@v7
         with:
-          go-version: ${{ matrix.go }}
+          go-version: '1.26'
 
       - name: Install deps
         run: |
@@ -31,12 +28,15 @@ jobs:
       - name: Vet code
         run: go vet ./...
 
+      - name: Test
+        run: go test ./...
+
       - name: Build release files
         run: |
           VER="${GITHUB_REF_NAME#v}"
           TAG="v${VER}"
           make build APPVER="$VER"
-          for target in nenu_linux_amd64 nenu_linux_arm64 nenu_darwin_arm64 nenu_windows_amd64.exe; do
+          for target in nenu_*; do
             arch="${target#nenu_}"
             pkg="nenu_${TAG}_${arch%.exe}"
             staging="$RUNNER_TEMP/$pkg"
@@ -60,6 +60,7 @@ jobs:
           name: ${{ github.ref_name }}
           draft: false
           make_latest: true
+          fail_on_unmatched_files: true
           files: |
             nenu_*.tar.gz
             nenu_*.zip
