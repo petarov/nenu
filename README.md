@@ -1,3 +1,7 @@
+<p align="left">
+<img src="assets/nenu-mascot.png" alt="Cyberog girl image" width="180"/>
+</p>
+
 nenu
 ===================
 

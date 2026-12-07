@@ -4,3 +4,4 @@ docs/* linguist-vendored
 .vscode/* linguist-vendored
 *.png filter=lfs diff=lfs merge=lfs -text
 *.jpg filter=lfs diff=lfs merge=lfs -text
+assets/nenu-mascot.png filter=lfs diff=lfs merge=lfs -text
