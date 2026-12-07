@@ -55,7 +55,7 @@ jobs:
           done
 
       - name: Release
-        uses: softprops/action-gh-release@v3
+        uses: softprops/action-gh-release@88b783939ccdbabad21b9a37510aed7fad5f2e60 # v3.0.5
         with:
           name: ${{ github.ref_name }}
           draft: false
