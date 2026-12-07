@@ -1,0 +1,65 @@
+name: CI Release
+
+on:
+  push:
+    tags:
+      - '**'
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        go: [ '1.26' ]
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v7
+
+      - name: Set up Go v${{ matrix.go }}
+        uses: actions/setup-go@v7
+        with:
+          go-version: ${{ matrix.go }}
+
+      - name: Install deps
+        run: |
+          go version
+          go mod download && go mod verify
+
+      - name: Vet code
+        run: go vet ./...
+
+      - name: Build release files
+        run: |
+          VER="${GITHUB_REF_NAME#v}"
+          TAG="v${VER}"
+          make build APPVER="$VER"
+          for target in nenu_linux_amd64 nenu_linux_arm64 nenu_darwin_arm64 nenu_windows_amd64.exe; do
+            arch="${target#nenu_}"
+            pkg="nenu_${TAG}_${arch%.exe}"
+            staging="$RUNNER_TEMP/$pkg"
+            rm -rf "$staging"
+            mkdir -p "$staging"
+            cp "$target" README.md config.yml.tpl LICENSE "$staging/"
+            cp -R themes "$staging/"
+            case "$target" in
+              nenu_linux_*)
+                (cd "$staging" && tar -czf "$GITHUB_WORKSPACE/$pkg.tar.gz" "$target" README.md config.yml.tpl LICENSE themes)
+                ;;
+              *)
+                (cd "$staging" && zip -qr "$GITHUB_WORKSPACE/$pkg.zip" "$target" README.md config.yml.tpl LICENSE themes)
+                ;;
+            esac
+          done
+
+      - name: Release
+        uses: softprops/action-gh-release@v3
+        with:
+          name: ${{ github.ref_name }}
+          draft: false
+          make_latest: true
+          files: |
+            nenu_*.tar.gz
+            nenu_*.zip
