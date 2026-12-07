@@ -1,5 +1,5 @@
 APPNAME = nenu
-APPVER  = 0.11
+APPVER  = 0.0.9
 MODPATH = github.com/petarov/nenu
 LDFLAGS = -s -w -X '$(MODPATH)/config.VERSION=$(APPVER)'
 

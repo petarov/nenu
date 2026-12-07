@@ -3,7 +3,7 @@ name: CI Release
 on:
   push:
     tags:
-      - 'v[0-9]*'
+      - '[0-9]*'
 
 permissions:
   contents: write
@@ -33,12 +33,11 @@ jobs:
 
       - name: Build release files
         run: |
-          VER="${GITHUB_REF_NAME#v}"
-          TAG="v${VER}"
+          VER="${GITHUB_REF_NAME}"
           make build APPVER="$VER"
           for target in nenu_*; do
             arch="${target#nenu_}"
-            pkg="nenu_${TAG}_${arch%.exe}"
+            pkg="nenu_v${VER}_${arch%.exe}"
             staging="$RUNNER_TEMP/$pkg"
             rm -rf "$staging"
             mkdir -p "$staging"
