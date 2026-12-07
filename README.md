@@ -6,16 +6,18 @@ nenu
 
 `пепи` - A tiny static site generator for your journal.
 
-  * Binary executable without additional dependencies
+  * Single binary executable with no additional dependencies
   * Drop-in replacement for Jekyll markdown posts
-  * One YAML config file
-  * Archive, atom feed and custom themes support
-  
-See [Demo](http://petarov.github.io/nenu/)
+  * Single YAML config file
+  * Archive, Atom feed, and custom theme support
+
+See the [demo](http://petarov.github.io/nenu/)
 
 # Installation
 
-[Download binaries](https://github.com/petarov/nenu/releases) for Linux, macOS or Windows.
+[Download binaries](https://github.com/petarov/nenu/releases) for Linux (amd64, arm64), macOS (Apple Silicon) or Windows (amd64).
+
+Every archive contains the binary, `config.yml.tpl`, `LICENSE` and the `themes` folder.
 
 Create a new configuration file:
 
@@ -25,7 +27,7 @@ Make sure the `url`, `title` and `description` are specified.
 
 # Usage
 
-Generate web site contents into an output folder called `_site` using the markdown files from `_posts`. By default, the website uses the  `blazer` theme:
+Generate the website contents into an output folder called `_site` using the markdown files from `_posts`. By default, the website uses the `blazer` theme:
 
     nenu_linux_amd64 -p _posts -o _site
 
@@ -33,7 +35,7 @@ Specify another theme to use:
 
     nenu_linux_amd64 -p _posts -o _site -t themes/my-custom-theme
 
-## Markdown post meta params
+## Markdown post metadata
 
   * `title: <value>` - Post title
   * `subtitle: <value>` - Post subtitle. Optional.
@@ -48,7 +50,9 @@ See examples in [test-data](test-data).
 
 Refer to the [TODO](TODO.md) list to check what's ~~coming~~ missing.
 
-If you'd like to add your own language locale, check `config/locales.go`.
+Build the cross-platform binaries with `make build`.
+
+If you'd like to add your own language locale, refer to `config/locales.go`.
 
 # License
 
