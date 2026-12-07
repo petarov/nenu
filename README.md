@@ -1,8 +1,9 @@
 nenu
 ===================
 
-[![build](https://github.com/petarov/nenu/workflows/CI%20Build/badge.svg)](https://github.com/petarov/nenu/actions?query=workflow%3A%22CI+Build%22)
-[![goreport](https://goreportcard.com/badge/github.com/petarov/nenu)](https://goreportcard.com/report/github.com/petarov/nenu)
+[![CI Build](https://github.com/petarov/nenu/actions/workflows/build.yml/badge.svg)](https://github.com/petarov/nenu/actions/workflows/build.yml)
+[![Dependabot Updates](https://github.com/petarov/nenu/actions/workflows/dependabot/dependabot-updates/badge.svg)](https://github.com/petarov/nenu/actions/workflows/dependabot/dependabot-updates)
+[![Quality Gate Status](https://sonarcloud.io/api/project_badges/measure?project=petarov_nenu&metric=alert_status)](https://sonarcloud.io/summary/new_code?id=petarov_nenu)
 
 `пепи` - A tiny static site generator for your journal.
 
