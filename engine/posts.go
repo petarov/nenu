@@ -7,6 +7,7 @@ import (
 	"html/template"
 	"os"
 	"path/filepath"
+	"regexp"
 	"slices"
 	"sort"
 	"strconv"
@@ -47,10 +48,22 @@ type Post struct {
 var (
 	markdownExt    = []string{".md", ".markdown", ".mkd", ".mdown", ".mdwn"}
 	htmlDateLayout = "Monday, 02 January 2006"
+	// Jekyll Liquid site variables supported in post bodies
+	liquidSiteVarRe = regexp.MustCompile(`\{\{\s*site\.(url|baseurl)\s*\}\}`)
 )
 
 func isExtOk(needle string) bool {
 	return slices.Contains(markdownExt, needle)
+}
+
+// replaceSiteVars substitutes {{ site.url }} and {{ site.baseurl }}
+func replaceSiteVars(line string) string {
+	return liquidSiteVarRe.ReplaceAllStringFunc(line, func(m string) string {
+		if liquidSiteVarRe.FindStringSubmatch(m)[1] == "baseurl" {
+			return config.YMLConfig.Site.BaseURL
+		}
+		return config.YMLConfig.Site.URL
+	})
 }
 
 func writePost(post *Post, data []byte, templates *Templates) (err error) {
@@ -90,7 +103,7 @@ func writePost(post *Post, data []byte, templates *Templates) (err error) {
 		default:
 			if !parsing {
 				if len(line) > 0 {
-					lines = append(lines, line)
+					lines = append(lines, replaceSiteVars(line))
 					lines = append(lines, "\n")
 				} else {
 					lines = append(lines, "\n\n")

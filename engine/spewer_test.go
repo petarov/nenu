@@ -526,3 +526,71 @@ func TestSiteURL_TrailingSlash(t *testing.T) {
 		}
 	}
 }
+
+// Liquid site variables
+
+// buildPost builds a single post 2020-01-01-x.md with the given content and
+// site URL and returns the generated post page.
+func buildPost(t *testing.T, siteURL, content string) string {
+	t.Helper()
+	posts := writePosts(t, map[string]string{"2020-01-01-x.md": content})
+	cfg := defaultConfig()
+	cfg.URL = siteURL
+	out := build(t, posts, cfg)
+	return readFile(t, filepath.Join(out, "2020", "01", "01", "x.html"))
+}
+
+func TestLiquid_SiteURL(t *testing.T) {
+	page := buildPost(t, "https://my.site.tld/blog",
+		"---\ntitle: X\n---\n![a]({{ site.url }}/img/a.png)\n")
+	if want := `src="https://my.site.tld/blog/img/a.png"`; !strings.Contains(page, want) {
+		t.Errorf("post page missing %s", want)
+	}
+}
+
+func TestLiquid_SiteBaseURL_Subpath(t *testing.T) {
+	page := buildPost(t, "https://my.site.tld/blog",
+		"---\ntitle: X\n---\n![a]({{ site.baseurl }}/img/a.png)\n")
+	if want := `src="/blog/img/a.png"`; !strings.Contains(page, want) {
+		t.Errorf("post page missing %s", want)
+	}
+}
+
+func TestLiquid_SiteBaseURL_Root(t *testing.T) {
+	page := buildPost(t, "https://my.site.tld/",
+		"---\ntitle: X\n---\n![a]({{ site.baseurl }}/img/a.png)\n")
+	if want := `src="/img/a.png"`; !strings.Contains(page, want) {
+		t.Errorf("post page missing %s", want)
+	}
+}
+
+func TestLiquid_Spacing(t *testing.T) {
+	page := buildPost(t, "https://my.site.tld/blog",
+		"---\ntitle: X\n---\n![a]({{site.url}}/a.png) ![b]({{  site.baseurl  }}/b.png)\n")
+	for _, want := range []string{
+		`src="https://my.site.tld/blog/a.png"`,
+		`src="/blog/b.png"`,
+	} {
+		if !strings.Contains(page, want) {
+			t.Errorf("post page missing %s", want)
+		}
+	}
+}
+
+func TestLiquid_UnsupportedPassThrough(t *testing.T) {
+	page := buildPost(t, "https://my.site.tld",
+		"---\ntitle: X\n---\nname {{ site.title }} link {% post_url x %}\n")
+	for _, want := range []string{"{{ site.title }}", "{% post_url x %}"} {
+		if !strings.Contains(page, want) {
+			t.Errorf("post page should keep %q literally", want)
+		}
+	}
+}
+
+func TestLiquid_FrontMatterUntouched(t *testing.T) {
+	page := buildPost(t, "https://my.site.tld",
+		"---\ntitle: About {{ site.url }}\n---\nbody\n")
+	if want := "<h2>About {{ site.url }}</h2>"; !strings.Contains(page, want) {
+		t.Errorf("post page missing %s", want)
+	}
+}

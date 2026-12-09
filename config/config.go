@@ -17,6 +17,8 @@ type YML struct {
 		Description string `yaml:"description,omitempty"`
 		URL         string `yaml:"url"`
 		Author      string `yaml:"author,omitempty"`
+		// BaseURL is the path part of URL, e.g. "/blog" or "" (Jekyll's site.baseurl)
+		BaseURL string `yaml:"-"`
 	}
 	Content struct {
 		FontLink string `yaml:"font_link"`
@@ -72,6 +74,12 @@ func ParseYMLConfig(filepath string) (*YML, error) {
 	if err = validate(&yml); err != nil {
 		return nil, err
 	}
+
+	u, err := url.Parse(yml.Site.URL)
+	if err != nil {
+		return nil, fmt.Errorf("site.url: %w", err)
+	}
+	yml.Site.BaseURL = u.EscapedPath()
 
 	yml.Locales = Locales["en_US"]
 
