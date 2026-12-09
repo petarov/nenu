@@ -6,6 +6,7 @@ import (
 	"html/template"
 	"net/url"
 	"os"
+	"strings"
 
 	"github.com/goccy/go-yaml"
 )
@@ -64,6 +65,9 @@ func ParseYMLConfig(filepath string) (*YML, error) {
 	if err != nil {
 		return nil, err
 	}
+
+	// templates append "/path", avoid "//"
+	yml.Site.URL = strings.TrimRight(yml.Site.URL, "/")
 
 	if err = validate(&yml); err != nil {
 		return nil, err

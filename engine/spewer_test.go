@@ -436,3 +436,22 @@ func TestTimezone_FrontMatterDateConverted(t *testing.T) {
 		t.Errorf("post date = %q, want %q", got, want)
 	}
 }
+
+// Site URL
+
+func TestSiteURL_TrailingSlash(t *testing.T) {
+	cfg := defaultConfig()
+	cfg.URL = "https://my.site.tld/"
+	out := build(t, testDataPath, cfg)
+
+	for _, page := range []string{
+		"index.html",
+		"archive.html",
+		"2016/02/06/welcome-to-jekyll.html",
+		"feed-atom.xml",
+	} {
+		if strings.Contains(readFile(t, filepath.Join(out, page)), "my.site.tld//") {
+			t.Errorf("%s contains links with a double slash (my.site.tld//)", page)
+		}
+	}
+}
