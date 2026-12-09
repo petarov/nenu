@@ -55,19 +55,19 @@ func main() {
 
 	yml, err := config.ParseYMLConfig(config.ConfigPath)
 	if err != nil {
-		fmt.Printf("Failed loading configuration! %v\n", red(err))
+		fmt.Printf("failed loading configuration: %v\n", red(err))
 		os.Exit(1)
 	}
 	config.YMLConfig = yml
 
 	config.TimeZoneLocation, err = time.LoadLocation(config.YMLConfig.Content.Timezone)
 	if err != nil {
-		fmt.Printf("Failed loading time zone! %s\n", red(config.YMLConfig.Content.Timezone))
+		fmt.Printf("failed loading time zone: %s\n", red(config.YMLConfig.Content.Timezone))
 		os.Exit(1)
 	}
 
 	if err = engine.Spew(); err != nil {
-		fmt.Printf("Failed parsing contents! %v\n", red(err))
+		fmt.Printf("failed parsing contents: %v\n", red(err))
 		os.Exit(1)
 	}
 
