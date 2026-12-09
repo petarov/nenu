@@ -594,3 +594,72 @@ func TestLiquid_FrontMatterUntouched(t *testing.T) {
 		t.Errorf("post page missing %s", want)
 	}
 }
+
+func TestLiquid_RelativeURL_Subpath(t *testing.T) {
+	page := buildPost(t, "https://my.site.tld/blog",
+		"---\ntitle: X\n---\n![a]({{ \"/img/a.png\" | relative_url }}) ![b]({{ \"img/b.png\" | relative_url }})\n")
+	for _, want := range []string{`src="/blog/img/a.png"`, `src="/blog/img/b.png"`} {
+		if !strings.Contains(page, want) {
+			t.Errorf("post page missing %s", want)
+		}
+	}
+}
+
+func TestLiquid_RelativeURL_Root(t *testing.T) {
+	page := buildPost(t, "https://my.site.tld",
+		"---\ntitle: X\n---\n![a]({{ \"/img/a.png\" | relative_url }})\n")
+	if want := `src="/img/a.png"`; !strings.Contains(page, want) {
+		t.Errorf("post page missing %s", want)
+	}
+}
+
+func TestLiquid_AbsoluteURL(t *testing.T) {
+	for _, tc := range []struct{ siteURL, want string }{
+		{"https://my.site.tld/blog", `src="https://my.site.tld/blog/img/a.png"`},
+		{"https://my.site.tld", `src="https://my.site.tld/img/a.png"`},
+	} {
+		page := buildPost(t, tc.siteURL,
+			"---\ntitle: X\n---\n![a]({{ \"/img/a.png\" | absolute_url }})\n")
+		if !strings.Contains(page, tc.want) {
+			t.Errorf("site %s: post page missing %s", tc.siteURL, tc.want)
+		}
+	}
+}
+
+func TestLiquid_URLFilterQuotesAndSpacing(t *testing.T) {
+	page := buildPost(t, "https://my.site.tld/blog",
+		"---\ntitle: X\n---\n![a]({{'/a.png'|relative_url}}) ![b]({{  \"/b.png\"  |  absolute_url  }})\n")
+	for _, want := range []string{
+		`src="/blog/a.png"`,
+		`src="https://my.site.tld/blog/b.png"`,
+	} {
+		if !strings.Contains(page, want) {
+			t.Errorf("post page missing %s", want)
+		}
+	}
+}
+
+func TestLiquid_URLFilterPassThrough(t *testing.T) {
+	page := buildPost(t, "https://my.site.tld/blog",
+		"---\ntitle: X\n---\n"+
+			"![a]({{ \"https://cdn.tld/a.png\" | relative_url }})\n\n"+
+			"var {{ page.image | relative_url }} chain {{ \"/c.png\" | relative_url | escape }}\n")
+	if want := `src="https://cdn.tld/a.png"`; !strings.Contains(page, want) {
+		t.Errorf("absolute URL input should be unchanged, post page missing %s", want)
+	}
+	for _, want := range []string{"{{ page.image | relative_url }}", "| relative_url | escape }}"} {
+		if !strings.Contains(page, want) {
+			t.Errorf("post page should keep %q literally", want)
+		}
+	}
+}
+
+func TestLiquid_URLFilterAndSiteVarSameLine(t *testing.T) {
+	page := buildPost(t, "https://my.site.tld/blog",
+		"---\ntitle: X\n---\n![a]({{ site.baseurl }}/a.png) ![b]({{ \"/b.png\" | relative_url }})\n")
+	for _, want := range []string{`src="/blog/a.png"`, `src="/blog/b.png"`} {
+		if !strings.Contains(page, want) {
+			t.Errorf("post page missing %s", want)
+		}
+	}
+}

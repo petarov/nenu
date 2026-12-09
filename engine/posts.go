@@ -50,14 +50,31 @@ var (
 	htmlDateLayout = "Monday, 02 January 2006"
 	// Jekyll Liquid site variables supported in post bodies
 	liquidSiteVarRe = regexp.MustCompile(`\{\{\s*site\.(url|baseurl)\s*\}\}`)
+	// Jekyll Liquid URL filters on a string literal, e.g. {{ "/x.png" | relative_url }}
+	liquidURLFilterRe = regexp.MustCompile(`\{\{\s*(?:"([^"]*)"|'([^']*)')\s*\|\s*(relative_url|absolute_url)\s*\}\}`)
+	// URL scheme prefix, e.g. "https:"
+	urlSchemeRe = regexp.MustCompile(`^[a-zA-Z][a-zA-Z0-9+.-]*:`)
 )
 
 func isExtOk(needle string) bool {
 	return slices.Contains(markdownExt, needle)
 }
 
-// replaceSiteVars substitutes {{ site.url }} and {{ site.baseurl }}
-func replaceSiteVars(line string) string {
+// replaceLiquid substitutes the supported Liquid expressions
+func replaceLiquid(line string) string {
+	line = liquidURLFilterRe.ReplaceAllStringFunc(line, func(m string) string {
+		sub := liquidURLFilterRe.FindStringSubmatch(m)
+		path := sub[1] + sub[2] // only one of the quote groups matches
+		// like Jekyll, absolute URLs are returned unchanged
+		if urlSchemeRe.MatchString(path) {
+			return path
+		}
+		path = "/" + strings.TrimLeft(path, "/")
+		if sub[3] == "absolute_url" {
+			return config.YMLConfig.Site.URL + path
+		}
+		return config.YMLConfig.Site.BaseURL + path
+	})
 	return liquidSiteVarRe.ReplaceAllStringFunc(line, func(m string) string {
 		if liquidSiteVarRe.FindStringSubmatch(m)[1] == "baseurl" {
 			return config.YMLConfig.Site.BaseURL
@@ -103,7 +120,7 @@ func writePost(post *Post, data []byte, templates *Templates) (err error) {
 		default:
 			if !parsing {
 				if len(line) > 0 {
-					lines = append(lines, replaceSiteVars(line))
+					lines = append(lines, replaceLiquid(line))
 					lines = append(lines, "\n")
 				} else {
 					lines = append(lines, "\n\n")

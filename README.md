@@ -61,8 +61,10 @@ Supported:
   * Front matter keys listed above; others (`layout`, `categories`, `tags`, ...) are ignored
   * `{{ site.url }}` and `{{ site.baseurl }}` in post bodies. `baseurl` is the path part
     of `site.url`, e.g. `/blog`, so write `{{ site.baseurl }}/images/x.jpg`.
+  * `{{ "/images/x.jpg" | relative_url }}` and `{{ "/images/x.jpg" | absolute_url }}`
+    on a quoted string. Variables as input or chained filters are not supported.
 
-Not supported: any other Liquid tags or filters (`{% post_url %}`, `{% highlight %}`, `relative_url`, ...). They are left as literal text.
+Not supported: any other Liquid tags or filters (`{% post_url %}`, `{% highlight %}`, ...). They are left as literal text.
 
 # Development
 
