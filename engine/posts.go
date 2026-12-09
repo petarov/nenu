@@ -77,11 +77,11 @@ func writePost(post *Post, data []byte, templates *Templates) (err error) {
 			post.Subtitle = strings.TrimSpace(line[len("subtitle:"):])
 		case strings.HasPrefix(line, "summary:"):
 			post.Summary = strings.TrimSpace(line[8:])
-			// case strings.HasPrefix(line, "date:"):
-		// 	post.date, err = time.Parse(time.RFC3339, line[6:])
-		// 	if err != nil {
-		// 		return
-		// 	}
+		case strings.HasPrefix(line, "date:"):
+			post.date, err = time.Parse(time.RFC3339, strings.TrimSpace(line[len("date:"):]))
+			if err != nil {
+				return
+			}
 		case strings.HasPrefix(line, "publish:"):
 			post.IsPublish, err = strconv.ParseBool(strings.TrimSpace(line[len("publish:"):]))
 			if err != nil {
@@ -107,10 +107,10 @@ func writePost(post *Post, data []byte, templates *Templates) (err error) {
 		parser := parser.NewWithExtensions(extensions)
 		post.Content = template.HTML(markdown.ToHTML([]byte(strings.Join(lines, "")), parser, nil))
 
+		postTime := post.date.UTC().In(config.TimeZoneLocation)
 		locale := monday.Locale(config.YMLConfig.Content.Locale)
-		post.Date = monday.Format(post.date.In(config.TimeZoneLocation).Local(), htmlDateLayout, locale)
-		post.ShortDate = monday.Format(post.date.In(config.TimeZoneLocation).Local(),
-			monday.MediumFormatsByLocale[locale], locale)
+		post.Date = monday.Format(postTime, htmlDateLayout, locale)
+		post.ShortDate = monday.Format(postTime, monday.MediumFormatsByLocale[locale], locale)
 
 		dirpath := filepath.Join(config.TempPath, post.filepath)
 		if err = os.MkdirAll(dirpath, 0755); err != nil {
