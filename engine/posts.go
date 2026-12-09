@@ -107,7 +107,7 @@ func writePost(post *Post, data []byte, templates *Templates) (err error) {
 		parser := parser.NewWithExtensions(extensions)
 		post.Content = template.HTML(markdown.ToHTML([]byte(strings.Join(lines, "")), parser, nil))
 
-		postTime := post.date.UTC().In(config.TimeZoneLocation)
+		postTime := post.date.In(config.TimeZoneLocation)
 		locale := monday.Locale(config.YMLConfig.Content.Locale)
 		post.Date = monday.Format(postTime, htmlDateLayout, locale)
 		post.ShortDate = monday.Format(postTime, monday.MediumFormatsByLocale[locale], locale)
@@ -176,7 +176,7 @@ func SpewPosts(templates *Templates) ([]*Post, error) {
 				return nil, fmt.Errorf("%s unexpected date prefix. YYYY-mm-dd required", post.filename)
 			}
 			post.filepath = filepath.Join(dirs[0], dirs[1], dirs[2])
-			post.date, err = time.Parse(layout, post.filename[:10]+" 00:00:00")
+			post.date, err = time.ParseInLocation(layout, post.filename[:10]+" 00:00:00", config.TimeZoneLocation)
 			if err != nil {
 				return nil, err
 			}
