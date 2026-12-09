@@ -71,6 +71,12 @@ func boolYAML(b bool) string {
 // output dir and returns that dir.
 func build(t *testing.T, postsDir string, cfg siteConfig) string {
 	t.Helper()
+	return buildInto(t, postsDir, cfg, t.TempDir())
+}
+
+// buildInto generates the site into outDir, which may hold a previous build.
+func buildInto(t *testing.T, postsDir string, cfg siteConfig, outDir string) string {
+	t.Helper()
 
 	cfgFile := filepath.Join(t.TempDir(), "config.yml")
 	if err := os.WriteFile(cfgFile, []byte(cfg.yaml()), 0o644); err != nil {
@@ -92,7 +98,7 @@ func build(t *testing.T, postsDir string, cfg siteConfig) string {
 	config.PostsPath = postsDir
 	// Spew overwrites both paths, so they must be reset on every build.
 	config.TempPath = t.TempDir()
-	config.OutputPath = t.TempDir()
+	config.OutputPath = outDir
 
 	if err := Spew(); err != nil {
 		t.Fatalf("Spew: %v", err)
@@ -304,6 +310,30 @@ func TestUnpublished_NewestPostStillHasIndex(t *testing.T) {
 	index := readFile(t, filepath.Join(out, "index.html"))
 	if !strings.Contains(index, "<h2>Older</h2>") {
 		t.Error("index.html should show the newest published post")
+	}
+}
+
+func TestUnpublished_RebuildRemovesStalePost(t *testing.T) {
+	posts := writePosts(t, map[string]string{
+		"2020-01-01-a.md": "---\ntitle: A\n---\nbody\n",
+		"2020-01-02-b.md": "---\ntitle: B\n---\nbody\n",
+		"2020-01-03-c.md": "---\ntitle: C\n---\nbody\n",
+	})
+	out := build(t, posts, defaultConfig())
+	if _, err := os.Stat(filepath.Join(out, "2020", "01", "03", "c.html")); err != nil {
+		t.Fatalf("first build: %v", err)
+	}
+
+	// Unpublish C and rebuild into the same output dir.
+	if err := os.WriteFile(filepath.Join(posts, "2020-01-03-c.md"),
+		[]byte("---\ntitle: C\npublish: false\n---\nbody\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	buildInto(t, posts, defaultConfig(), out)
+
+	assertNotExists(t, filepath.Join(out, "2020", "01", "03", "c.html"))
+	if !strings.Contains(readFile(t, filepath.Join(out, "index.html")), "<h2>B</h2>") {
+		t.Error("index.html should show B, the newest published post after rebuild")
 	}
 }
 
