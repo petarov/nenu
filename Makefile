@@ -17,7 +17,7 @@ build: main.main
 	CGO_ENABLED=0 GOOS=linux GOARCH=amd64 $(GO) build $(BUILD_FLAGS) -trimpath -ldflags "$(LDFLAGS)" -o $(APPNAME)_linux_amd64 .
 	CGO_ENABLED=0 GOOS=linux GOARCH=arm64 $(GO) build $(BUILD_FLAGS) -trimpath -ldflags "$(LDFLAGS)" -o $(APPNAME)_linux_arm64 .
 	CGO_ENABLED=0 GOOS=darwin GOARCH=arm64 $(GO) build $(BUILD_FLAGS) -trimpath -ldflags "$(LDFLAGS)" -o $(APPNAME)_darwin_arm64 .
-	CGO_ENABLED=0 GOOS=windows GOARCH=amd64 $(GO) build $(BUILD_FLAGS) -trimpath -ldflags "$(LDFLAGS)" -o $(APPNAME)_windows_amd64.exe .
+	CGO_ENABLED=0 GOOS=windows GOARCH=amd64 $(GO) build $(BUILD_FLAGS) -tags timetzdata -trimpath -ldflags "$(LDFLAGS)" -o $(APPNAME)_windows_amd64.exe .
 
 test:
 	$(GO) test -v ./...
