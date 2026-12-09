@@ -22,14 +22,17 @@ func SpewAtom(posts []*Post) error {
 	}
 
 	for _, p := range posts {
-		feed.Items = append(feed.Items, &feeds.Item{
-			Title: p.Title,
-			//Image:       &feeds.Image{Url: p.ImageURL},
-			Link:        &feeds.Link{Href: p.PermalinkURL},
-			Description: p.Summary,
-			Author:      &feeds.Author{Name: config.YMLConfig.Site.Author, Email: ""},
-			Created:     p.date.UTC(),
-		})
+		// only add non-draft posts to the feed
+		if p.IsPublish {
+			feed.Items = append(feed.Items, &feeds.Item{
+				Title: p.Title,
+				//Image:       &feeds.Image{Url: p.ImageURL},
+				Link:        &feeds.Link{Href: p.PermalinkURL},
+				Description: p.Summary,
+				Author:      &feeds.Author{Name: config.YMLConfig.Site.Author, Email: ""},
+				Created:     p.date.UTC(),
+			})
+		}
 	}
 
 	atom, err := feed.ToAtom()
