@@ -223,9 +223,13 @@ func SpewPosts(templates *Templates) ([]*Post, error) {
 		}
 	}
 
+	if prev == nil {
+		return nil, errors.New("no published posts")
+	}
+
 	fmt.Println("| Generating index...")
 
-	index := posts[len(posts)-1]
+	index := prev
 	index.filenameHTML = "index.html"
 	index.filepath = ""
 	index.IsIndex = true
