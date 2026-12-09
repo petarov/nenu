@@ -377,6 +377,27 @@ func TestRss_DisabledNoFooterLink(t *testing.T) {
 	}
 }
 
+var feedUpdatedRe = regexp.MustCompile(`<updated>([^<]+)</updated>`)
+
+// The feed-level <updated> must reflect the newest post, not the build time,
+// so that rebuilding unchanged content yields an identical feed.
+func TestRss_FeedUpdatedIsNewestPost(t *testing.T) {
+	useLocalTZ(t, time.UTC)
+	posts := writePosts(t, map[string]string{
+		"2020-01-01-older.md": "---\ntitle: Older\n---\nbody\n",
+		"2020-01-02-newer.md": "---\ntitle: Newer\n---\nbody\n",
+	})
+	out := build(t, posts, defaultConfig()) // timezone: UTC
+
+	m := feedUpdatedRe.FindStringSubmatch(readFile(t, filepath.Join(out, "feed-atom.xml")))
+	if m == nil {
+		t.Fatal("feed-atom.xml has no <updated> element")
+	}
+	if got, want := m[1], "2020-01-02T00:00:00Z"; got != want {
+		t.Errorf("feed <updated> = %q, want %q (newest post date)", got, want)
+	}
+}
+
 // 5. Time zone
 
 var postDateRe = regexp.MustCompile(`<code>([^<]+)</code>\s*<br/>`)
@@ -434,6 +455,26 @@ func TestTimezone_FrontMatterDateConverted(t *testing.T) {
 
 	if got, want := postDate(t, readFile(t, filepath.Join(out, "2020/01/01/x.html"))), "Thursday, 02 January 2020"; got != want {
 		t.Errorf("post date = %q, want %q", got, want)
+	}
+}
+
+// A file name date is a calendar date in the configured zone, so it must not
+// shift a day back for zones west of UTC.
+func TestTimezone_FilenameDateInConfigZone(t *testing.T) {
+	useLocalTZ(t, time.UTC)
+	posts := writePosts(t, map[string]string{
+		"2020-01-01-x.md": "---\ntitle: X\n---\nbody\n",
+	})
+	cfg := defaultConfig()
+	cfg.Timezone = "America/Los_Angeles"
+	out := build(t, posts, cfg)
+
+	if got, want := postDate(t, readFile(t, filepath.Join(out, "2020/01/01/x.html"))), "Wednesday, 01 January 2020"; got != want {
+		t.Errorf("post date = %q, want %q", got, want)
+	}
+	archive := readFile(t, filepath.Join(out, "archive.html"))
+	if !strings.Contains(archive, "<code>Jan 01, 2020</code>") {
+		t.Errorf("archive short date missing, want Jan 01, 2020 in:\n%s", archive)
 	}
 }
 

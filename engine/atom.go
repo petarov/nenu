@@ -1,6 +1,7 @@
 package engine
 
 import (
+	"errors"
 	"os"
 	"path/filepath"
 	"time"
@@ -9,17 +10,21 @@ import (
 	"github.com/petarov/nenu/config"
 )
 
+var (
+	errNoPublishedPosts = errors.New("feed has no published posts")
+)
+
 // SpewAtom generate Atom feed from posts
 func SpewAtom(posts []*Post) error {
-	now := time.Now()
 	feed := &feeds.Feed{
 		Title:       config.YMLConfig.Site.Title,
 		Link:        &feeds.Link{Href: config.YMLConfig.Site.URL},
 		Description: config.YMLConfig.Site.Description,
 		Author:      &feeds.Author{Name: config.YMLConfig.Site.Author, Email: ""},
 		Copyright:   config.YMLConfig.Footer.Copyright,
-		Created:     now,
 	}
+
+	latestDate := time.Time{}
 
 	for _, p := range posts {
 		// only add non-draft posts to the feed
@@ -32,8 +37,18 @@ func SpewAtom(posts []*Post) error {
 				Author:      &feeds.Author{Name: config.YMLConfig.Site.Author, Email: ""},
 				Created:     p.date.UTC(),
 			})
+
+			if p.date.After(latestDate) {
+				latestDate = p.date.UTC()
+			}
 		}
 	}
+	if len(feed.Items) == 0 {
+		return errNoPublishedPosts
+	}
+
+	// set feed update to latest post's date
+	feed.Updated = latestDate
 
 	atom, err := feed.ToAtom()
 	if err != nil {
