@@ -119,12 +119,7 @@ func writePost(post *Post, data []byte, templates *Templates) (err error) {
 			}
 		default:
 			if !parsing {
-				if len(line) > 0 {
-					lines = append(lines, replaceLiquid(line))
-					lines = append(lines, "\n")
-				} else {
-					lines = append(lines, "\n\n")
-				}
+				lines = append(lines, replaceLiquid(line), "\n")
 			}
 		}
 	}
