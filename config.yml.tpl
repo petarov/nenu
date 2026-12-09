@@ -9,9 +9,10 @@ content:
     font_name: "Oxygen"
     timezone: "GMT+0"
     locale: "en_US"
-    rss: true
+    generate_feed: true
 
 footer:
     copyright: ""
     twitter: ""
     show_builder: true
+    show_feed: true

@@ -67,7 +67,7 @@ func Spew() (err error) {
 
 	// generate RSS feed
 	go func() {
-		if config.YMLConfig.Content.Rss {
+		if config.YMLConfig.Content.GenerateFeed {
 			doneRss <- SpewAtom(posts)
 		} else {
 			doneRss <- nil

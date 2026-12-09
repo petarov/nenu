@@ -2,7 +2,10 @@
     {{if .Footer.Twitter}}
     <a href="https://twitter.com/{{.Footer.Twitter}}">@{{.Footer.Twitter}}</a> |
     {{end}}
-    <a href="{{.Site.URL}}/feed-atom.xml">atom</a> |  {{.Footer.CopyrightHTML}}
+    {{if .Footer.ShowFeed}}
+    <a href="{{.Site.URL}}/feed-atom.xml">atom</a> |
+    {{end}}
+    {{.Footer.CopyrightHTML}}
     {{if .Footer.ShowBuilder}}
     | <span class="gen">{{index .Locales "gen_by"}}</span> <a href="https://github.com/petarov/nenu" class="gen">пепи</a>
     {{end}}

@@ -21,17 +21,18 @@ type YML struct {
 		BaseURL string `yaml:"-"`
 	}
 	Content struct {
-		FontLink string `yaml:"font_link"`
-		FontName string `yaml:"font_name"`
-		Timezone string `yaml:"timezone"`
-		Locale   string `yaml:"locale"`
-		Rss      bool   `yaml:"rss"`
+		FontLink     string `yaml:"font_link"`
+		FontName     string `yaml:"font_name"`
+		Timezone     string `yaml:"timezone"`
+		Locale       string `yaml:"locale"`
+		GenerateFeed bool   `yaml:"generate_feed"`
 	}
 	Footer struct {
 		Copyright     string `yaml:"copyright"`
 		CopyrightHTML template.HTML
 		Twitter       string `yaml:"twitter"`
 		ShowBuilder   bool   `yaml:"show_builder"`
+		ShowFeed      bool   `yaml:"show_feed"`
 	} `yaml:",omitempty,alias"`
 	Locales map[string]string
 }
@@ -48,6 +49,9 @@ func validate(yml *YML) (err error) {
 	}
 	if _, err = url.ParseRequestURI(yml.Content.FontLink); err != nil {
 		return fmt.Errorf("content.font_link: %w", err)
+	}
+	if yml.Footer.ShowFeed && !yml.Content.GenerateFeed {
+		return errors.New("footer.show_feed requires content.generate_feed")
 	}
 	return nil
 }

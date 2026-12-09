@@ -23,19 +23,21 @@ const (
 )
 
 type siteConfig struct {
-	URL         string
-	Timezone    string
-	Rss         bool
-	Copyright   string
-	Twitter     string
-	ShowBuilder bool
+	URL          string
+	Timezone     string
+	GenerateFeed bool
+	ShowFeed     bool
+	Copyright    string
+	Twitter      string
+	ShowBuilder  bool
 }
 
 func defaultConfig() siteConfig {
 	return siteConfig{
-		URL:      "https://my.site.tld",
-		Timezone: "UTC",
-		Rss:      true,
+		URL:          "https://my.site.tld",
+		Timezone:     "UTC",
+		GenerateFeed: true,
+		ShowFeed:     true,
 	}
 }
 
@@ -51,12 +53,13 @@ content:
     font_name: "Oxygen"
     timezone: "` + c.Timezone + `"
     locale: "en_US"
-    rss: ` + boolYAML(c.Rss) + `
+    generate_feed: ` + boolYAML(c.GenerateFeed) + `
 
 footer:
     copyright: '` + c.Copyright + `'
     twitter: "` + c.Twitter + `"
     show_builder: ` + boolYAML(c.ShowBuilder) + `
+    show_feed: ` + boolYAML(c.ShowFeed) + `
 `
 }
 
@@ -372,9 +375,9 @@ func TestFooter_AllSet(t *testing.T) {
 	}
 }
 
-// 4. RSS toggle
+// 4. Feed toggles
 
-func TestRss_Enabled(t *testing.T) {
+func TestFeed_Enabled(t *testing.T) {
 	out := build(t, testDataPath, defaultConfig())
 
 	feed := readFile(t, filepath.Join(out, "feed-atom.xml"))
@@ -389,21 +392,48 @@ func TestRss_Enabled(t *testing.T) {
 	}
 }
 
-func TestRss_Disabled(t *testing.T) {
+func TestFeed_ShownInFooter(t *testing.T) {
+	out := build(t, testDataPath, defaultConfig())
+
+	if !strings.Contains(readFile(t, filepath.Join(out, "index.html")), "https://my.site.tld/feed-atom.xml") {
+		t.Error("index.html does not link feed-atom.xml although show_feed is enabled")
+	}
+}
+
+func TestFeed_HiddenInFooter(t *testing.T) {
 	cfg := defaultConfig()
-	cfg.Rss = false
+	cfg.ShowFeed = false
+	out := build(t, testDataPath, cfg)
+
+	assertExists(t, filepath.Join(out, "feed-atom.xml"))
+	if strings.Contains(readFile(t, filepath.Join(out, "index.html")), "feed-atom.xml") {
+		t.Error("index.html links feed-atom.xml although show_feed is disabled")
+	}
+}
+
+func TestFeed_Disabled(t *testing.T) {
+	cfg := defaultConfig()
+	cfg.GenerateFeed = false
+	cfg.ShowFeed = false
 	out := build(t, testDataPath, cfg)
 
 	assertNotExists(t, filepath.Join(out, "feed-atom.xml"))
+	if strings.Contains(readFile(t, filepath.Join(out, "index.html")), "feed-atom.xml") {
+		t.Error("index.html links feed-atom.xml although generate_feed is disabled")
+	}
 }
 
-func TestRss_DisabledNoFooterLink(t *testing.T) {
+func TestFeed_ShowWithoutGenerateFails(t *testing.T) {
 	cfg := defaultConfig()
-	cfg.Rss = false
-	out := build(t, testDataPath, cfg)
+	cfg.GenerateFeed = false
+	cfgFile := filepath.Join(t.TempDir(), "config.yml")
+	if err := os.WriteFile(cfgFile, []byte(cfg.yaml()), 0o644); err != nil {
+		t.Fatal(err)
+	}
 
-	if strings.Contains(readFile(t, filepath.Join(out, "index.html")), "feed-atom.xml") {
-		t.Error("index.html links feed-atom.xml although rss is disabled")
+	_, err := config.ParseYMLConfig(cfgFile)
+	if err == nil || !strings.Contains(err.Error(), "footer.show_feed") {
+		t.Errorf("got error %v, want footer.show_feed error", err)
 	}
 }
 
@@ -411,7 +441,7 @@ var feedUpdatedRe = regexp.MustCompile(`<updated>([^<]+)</updated>`)
 
 // The feed-level <updated> must reflect the newest post, not the build time,
 // so that rebuilding unchanged content yields an identical feed.
-func TestRss_FeedUpdatedIsNewestPost(t *testing.T) {
+func TestFeed_UpdatedIsNewestPost(t *testing.T) {
 	useLocalTZ(t, time.UTC)
 	posts := writePosts(t, map[string]string{
 		"2020-01-01-older.md": "---\ntitle: Older\n---\nbody\n",
