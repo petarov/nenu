@@ -1,0 +1,438 @@
+package engine
+
+import (
+	"os"
+	"path/filepath"
+	"regexp"
+	"slices"
+	"strings"
+	"testing"
+	"time"
+
+	"github.com/petarov/nenu/config"
+)
+
+// Tests in this file change package-level config globals and time.Local,
+// so they must not use t.Parallel().
+
+const (
+	themePath    = "../themes/blazer"
+	testDataPath = "../test-data"
+	docsPath     = "../docs"
+	docsURL      = "https://petarov.github.io/nenu"
+)
+
+type siteConfig struct {
+	URL         string
+	Timezone    string
+	Rss         bool
+	Copyright   string
+	Twitter     string
+	ShowBuilder bool
+}
+
+func defaultConfig() siteConfig {
+	return siteConfig{
+		URL:      "https://my.site.tld",
+		Timezone: "UTC",
+		Rss:      true,
+	}
+}
+
+func (c siteConfig) yaml() string {
+	return `site:
+    url: "` + c.URL + `"
+    title: "Test Site"
+    description: ""
+    author: "Tester"
+
+content:
+    font_link: https://fonts.googleapis.com/css?family=Oxygen:300&display=swap
+    font_name: "Oxygen"
+    timezone: "` + c.Timezone + `"
+    locale: "en_US"
+    rss: ` + boolYAML(c.Rss) + `
+
+footer:
+    copyright: '` + c.Copyright + `'
+    twitter: "` + c.Twitter + `"
+    show_builder: ` + boolYAML(c.ShowBuilder) + `
+`
+}
+
+func boolYAML(b bool) string {
+	if b {
+		return "true"
+	}
+	return "false"
+}
+
+// build generates the site from postsDir with the given config into a fresh
+// output dir and returns that dir.
+func build(t *testing.T, postsDir string, cfg siteConfig) string {
+	t.Helper()
+
+	cfgFile := filepath.Join(t.TempDir(), "config.yml")
+	if err := os.WriteFile(cfgFile, []byte(cfg.yaml()), 0o644); err != nil {
+		t.Fatal(err)
+	}
+
+	yml, err := config.ParseYMLConfig(cfgFile)
+	if err != nil {
+		t.Fatalf("parse config: %v", err)
+	}
+	loc, err := time.LoadLocation(yml.Content.Timezone)
+	if err != nil {
+		t.Fatalf("load time zone: %v", err)
+	}
+
+	config.YMLConfig = yml
+	config.TimeZoneLocation = loc
+	config.ThemePath = themePath
+	config.PostsPath = postsDir
+	// Spew overwrites both paths, so they must be reset on every build.
+	config.TempPath = t.TempDir()
+	config.OutputPath = t.TempDir()
+
+	if err := Spew(); err != nil {
+		t.Fatalf("Spew: %v", err)
+	}
+	return config.OutputPath
+}
+
+// useLocalTZ sets the machine time zone for the duration of the test.
+func useLocalTZ(t *testing.T, loc *time.Location) {
+	t.Helper()
+	orig := time.Local
+	time.Local = loc
+	t.Cleanup(func() { time.Local = orig })
+}
+
+func readFile(t *testing.T, path string) string {
+	t.Helper()
+	data, err := os.ReadFile(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return string(data)
+}
+
+func writePosts(t *testing.T, posts map[string]string) string {
+	t.Helper()
+	dir := t.TempDir()
+	for name, body := range posts {
+		if err := os.WriteFile(filepath.Join(dir, name), []byte(body), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	return dir
+}
+
+// generatedPages lists .html and .xml files under root (slash-separated,
+// relative), skipping theme assets and the given excluded top-level dirs.
+func generatedPages(t *testing.T, root string, exclude ...string) []string {
+	t.Helper()
+	exclude = append(exclude, "js", "styles")
+	var files []string
+	err := filepath.WalkDir(root, func(path string, d os.DirEntry, err error) error {
+		if err != nil {
+			return err
+		}
+		rel, err := filepath.Rel(root, path)
+		if err != nil {
+			return err
+		}
+		rel = filepath.ToSlash(rel)
+		if d.IsDir() {
+			if slices.Contains(exclude, rel) {
+				return filepath.SkipDir
+			}
+			return nil
+		}
+		if ext := filepath.Ext(rel); ext == ".html" || ext == ".xml" {
+			files = append(files, rel)
+		}
+		return nil
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	slices.Sort(files)
+	return files
+}
+
+type archiveLink struct{ Href, Title string }
+
+var archiveLinkRe = regexp.MustCompile(`<li>\s*<code>[^<]*</code>\s*<a href="([^"]+)">([^<]*)</a>`)
+
+func archiveLinks(html string) []archiveLink {
+	var links []archiveLink
+	for _, m := range archiveLinkRe.FindAllStringSubmatch(html, -1) {
+		links = append(links, archiveLink{m[1], m[2]})
+	}
+	return links
+}
+
+var footerRe = regexp.MustCompile(`(?s)<footer>.*</footer>`)
+
+func footer(t *testing.T, html string) string {
+	t.Helper()
+	f := footerRe.FindString(html)
+	if f == "" {
+		t.Fatal("no <footer> in page")
+	}
+	return f
+}
+
+func assertExists(t *testing.T, path string) {
+	t.Helper()
+	if _, err := os.Stat(path); err != nil {
+		t.Errorf("expected %s to exist: %v", path, err)
+	}
+}
+
+func assertNotExists(t *testing.T, path string) {
+	t.Helper()
+	if _, err := os.Stat(path); !os.IsNotExist(err) {
+		t.Errorf("expected %s not to exist (err=%v)", path, err)
+	}
+}
+
+// 1. Folder structure and archive
+
+func TestStructure_TestData(t *testing.T) {
+	out := build(t, testDataPath, defaultConfig())
+
+	want := []string{
+		"2015/01/30/Lorem.html",
+		"2015/02/17/curabitur-orci-turpis.html",
+		"2016/02/06/welcome-to-jekyll.html",
+		"2017/11/30/a-new-age.html",
+		"archive.html",
+		"feed-atom.xml",
+		"index.html",
+	}
+	if got := generatedPages(t, out); !slices.Equal(got, want) {
+		t.Errorf("generated pages:\n got %v\nwant %v", got, want)
+	}
+
+	assertExists(t, filepath.Join(out, "js", "blazer.js"))
+	assertExists(t, filepath.Join(out, "styles", "blazer.css"))
+	for _, tpl := range templateNames {
+		if tpl == "archive.html" {
+			continue // generated page with the same name
+		}
+		assertNotExists(t, filepath.Join(out, tpl))
+	}
+}
+
+func TestStructure_MatchesDocs(t *testing.T) {
+	cfg := defaultConfig()
+	cfg.URL = docsURL
+	out := build(t, filepath.Join(docsPath, "posts"), cfg)
+
+	want := generatedPages(t, docsPath, "posts")
+	if got := generatedPages(t, out); !slices.Equal(got, want) {
+		t.Errorf("generated pages differ from docs/:\n got %v\nwant %v", got, want)
+	}
+}
+
+func TestArchive_MatchesDocs(t *testing.T) {
+	cfg := defaultConfig()
+	cfg.URL = docsURL
+	out := build(t, filepath.Join(docsPath, "posts"), cfg)
+
+	want := archiveLinks(readFile(t, filepath.Join(docsPath, "archive.html")))
+	if len(want) == 0 {
+		t.Fatal("no links parsed from docs/archive.html")
+	}
+	if got := archiveLinks(readFile(t, filepath.Join(out, "archive.html"))); !slices.Equal(got, want) {
+		t.Errorf("archive links (newest first):\n got %v\nwant %v", got, want)
+	}
+}
+
+func TestArchive_TestData(t *testing.T) {
+	out := build(t, testDataPath, defaultConfig())
+
+	u := "https://my.site.tld/"
+	want := []archiveLink{
+		{u + "2017/11/30/a-new-age.html", "Кисело мляко"},
+		{u + "2016/02/06/welcome-to-jekyll.html", "Suspendisse pellentesque"},
+		{u + "2015/02/17/curabitur-orci-turpis.html", "Curabitur Orci Turpis"},
+		{u + "2015/01/30/Lorem.html", "Lorem"},
+	}
+	if got := archiveLinks(readFile(t, filepath.Join(out, "archive.html"))); !slices.Equal(got, want) {
+		t.Errorf("archive links (newest first):\n got %v\nwant %v", got, want)
+	}
+}
+
+// 2. Unpublished posts
+
+func TestUnpublished_Skipped(t *testing.T) {
+	out := build(t, testDataPath, defaultConfig())
+
+	assertNotExists(t, filepath.Join(out, "2014"))
+
+	archive := readFile(t, filepath.Join(out, "archive.html"))
+	for _, s := range []string{"2014/09/09", "some unpublished title"} {
+		if strings.Contains(archive, s) {
+			t.Errorf("archive.html contains unpublished post (%q)", s)
+		}
+	}
+
+	// The newest post is published, so it must be the index page.
+	if !strings.Contains(readFile(t, filepath.Join(out, "index.html")), "<h2>Кисело мляко</h2>") {
+		t.Error("index.html does not show the newest published post")
+	}
+}
+
+func TestUnpublished_NotInFeed(t *testing.T) {
+	out := build(t, testDataPath, defaultConfig())
+	feed := readFile(t, filepath.Join(out, "feed-atom.xml"))
+	if strings.Contains(feed, "2014/09/09") {
+		t.Error("feed-atom.xml contains the unpublished post")
+	}
+}
+
+func TestUnpublished_NewestPostStillHasIndex(t *testing.T) {
+	posts := writePosts(t, map[string]string{
+		"2020-01-01-older.md": "---\ntitle: Older\n---\nolder body\n",
+		"2020-01-02-draft.md": "---\ntitle: Draft\npublish: false\n---\ndraft body\n",
+	})
+	out := build(t, posts, defaultConfig())
+
+	index := readFile(t, filepath.Join(out, "index.html"))
+	if !strings.Contains(index, "<h2>Older</h2>") {
+		t.Error("index.html should show the newest published post")
+	}
+}
+
+// 3. Footer properties
+
+func TestFooter_AllEmpty(t *testing.T) {
+	out := build(t, testDataPath, defaultConfig())
+
+	for _, page := range []string{"2016/02/06/welcome-to-jekyll.html", "index.html", "archive.html"} {
+		f := footer(t, readFile(t, filepath.Join(out, page)))
+		for _, s := range []string{"twitter.com", `class="gen"`, "github.com/petarov/nenu", "license"} {
+			if strings.Contains(f, s) {
+				t.Errorf("%s: footer contains %q although footer props are empty:\n%s", page, s, f)
+			}
+		}
+	}
+}
+
+func TestFooter_AllSet(t *testing.T) {
+	cfg := defaultConfig()
+	cfg.Copyright = `<a rel="license" href="https://example.com/LICENSE">MIT License</a>`
+	cfg.Twitter = "nenu_test"
+	cfg.ShowBuilder = true
+	out := build(t, testDataPath, cfg)
+
+	f := footer(t, readFile(t, filepath.Join(out, "2016/02/06/welcome-to-jekyll.html")))
+	for _, s := range []string{
+		`href="https://twitter.com/nenu_test"`,
+		cfg.Copyright, // rendered as raw HTML
+		`class="gen"`,
+		"github.com/petarov/nenu",
+	} {
+		if !strings.Contains(f, s) {
+			t.Errorf("footer missing %q:\n%s", s, f)
+		}
+	}
+}
+
+// 4. RSS toggle
+
+func TestRss_Enabled(t *testing.T) {
+	out := build(t, testDataPath, defaultConfig())
+
+	feed := readFile(t, filepath.Join(out, "feed-atom.xml"))
+	for _, s := range []string{
+		"<title>Test Site</title>",
+		"https://my.site.tld/2017/11/30/a-new-age.html",
+		"https://my.site.tld/2015/01/30/Lorem.html",
+	} {
+		if !strings.Contains(feed, s) {
+			t.Errorf("feed-atom.xml missing %q", s)
+		}
+	}
+}
+
+func TestRss_Disabled(t *testing.T) {
+	cfg := defaultConfig()
+	cfg.Rss = false
+	out := build(t, testDataPath, cfg)
+
+	assertNotExists(t, filepath.Join(out, "feed-atom.xml"))
+}
+
+func TestRss_DisabledNoFooterLink(t *testing.T) {
+	cfg := defaultConfig()
+	cfg.Rss = false
+	out := build(t, testDataPath, cfg)
+
+	if strings.Contains(readFile(t, filepath.Join(out, "index.html")), "feed-atom.xml") {
+		t.Error("index.html links feed-atom.xml although rss is disabled")
+	}
+}
+
+// 5. Time zone
+
+var postDateRe = regexp.MustCompile(`<code>([^<]+)</code>\s*<br/>`)
+
+func postDate(t *testing.T, html string) string {
+	t.Helper()
+	m := postDateRe.FindStringSubmatch(html)
+	if m == nil {
+		t.Fatal("no post date found in page")
+	}
+	return m[1]
+}
+
+// Baseline: machine and config both UTC, date taken from the file name.
+func TestTimezone_FilenameDate(t *testing.T) {
+	useLocalTZ(t, time.UTC)
+	posts := writePosts(t, map[string]string{
+		"2020-01-01-x.md": "---\ntitle: X\n---\nbody\n",
+	})
+	out := build(t, posts, defaultConfig())
+
+	if got, want := postDate(t, readFile(t, filepath.Join(out, "2020/01/01/x.html"))), "Wednesday, 01 January 2020"; got != want {
+		t.Errorf("post date = %q, want %q", got, want)
+	}
+	archive := readFile(t, filepath.Join(out, "archive.html"))
+	if !strings.Contains(archive, "<code>Jan 01, 2020</code>") {
+		t.Errorf("archive short date missing, want Jan 01, 2020 in:\n%s", archive)
+	}
+}
+
+func TestTimezone_IndependentOfMachineTZ(t *testing.T) {
+	la, err := time.LoadLocation("America/Los_Angeles")
+	if err != nil {
+		t.Fatal(err)
+	}
+	useLocalTZ(t, la)
+	posts := writePosts(t, map[string]string{
+		"2020-01-01-x.md": "---\ntitle: X\n---\nbody\n",
+	})
+	out := build(t, posts, defaultConfig()) // timezone: UTC
+
+	if got, want := postDate(t, readFile(t, filepath.Join(out, "2020/01/01/x.html"))), "Wednesday, 01 January 2020"; got != want {
+		t.Errorf("post date = %q, want %q", got, want)
+	}
+}
+
+func TestTimezone_FrontMatterDateConverted(t *testing.T) {
+	useLocalTZ(t, time.UTC)
+	posts := writePosts(t, map[string]string{
+		"2020-01-01-x.md": "---\ntitle: X\ndate: 2020-01-01T20:00:00Z\n---\nbody\n",
+	})
+	cfg := defaultConfig()
+	cfg.Timezone = "Asia/Tokyo" // UTC+9, so 20:00Z is the next day
+	out := build(t, posts, cfg)
+
+	if got, want := postDate(t, readFile(t, filepath.Join(out, "2020/01/01/x.html"))), "Thursday, 02 January 2020"; got != want {
+		t.Errorf("post date = %q, want %q", got, want)
+	}
+}

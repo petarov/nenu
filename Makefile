@@ -19,6 +19,9 @@ build: main.main
 	CGO_ENABLED=0 GOOS=darwin GOARCH=arm64 $(GO) build $(BUILD_FLAGS) -trimpath -ldflags "$(LDFLAGS)" -o $(APPNAME)_darwin_arm64 .
 	CGO_ENABLED=0 GOOS=windows GOARCH=amd64 $(GO) build $(BUILD_FLAGS) -trimpath -ldflags "$(LDFLAGS)" -o $(APPNAME)_windows_amd64.exe .
 
+test:
+	$(GO) test -v ./...
+
 dist:
 	@mkdir -p dist/
 	@mv $(APPNAME)_* dist/
