@@ -7,6 +7,7 @@ import (
 	"html/template"
 	"os"
 	"path/filepath"
+	"slices"
 	"sort"
 	"strconv"
 	"strings"
@@ -49,12 +50,7 @@ var (
 )
 
 func isExtOk(needle string) bool {
-	for _, ext := range markdownExt {
-		if ext == needle {
-			return true
-		}
-	}
-	return false
+	return slices.Contains(markdownExt, needle)
 }
 
 func writePost(post *Post, data []byte, templates *Templates) (err error) {
