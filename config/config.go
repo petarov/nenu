@@ -39,13 +39,13 @@ func validate(yml *YML) (err error) {
 		return errors.New("site.title cannot be empty")
 	}
 	if _, err = url.ParseRequestURI(yml.Site.URL); err != nil {
-		return err
+		return fmt.Errorf("site.url: %w", err)
 	}
 	if len(yml.Content.Timezone) == 0 {
 		return errors.New("content.timezone cannot be empty")
 	}
 	if _, err = url.ParseRequestURI(yml.Content.FontLink); err != nil {
-		return err
+		return fmt.Errorf("content.font_link: %w", err)
 	}
 	return nil
 }

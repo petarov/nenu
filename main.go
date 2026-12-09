@@ -29,13 +29,13 @@ func init() {
 
 func verifyPath(path string, what string, mustExist bool) {
 	if len(path) < 1 {
-		redColor.Println(what + " path not specified")
+		redColor.Fprintln(os.Stderr, what+" path not specified")
 		flag.PrintDefaults()
 		os.Exit(1)
 	}
 	if mustExist {
 		if _, err := os.Stat(path); os.IsNotExist(err) {
-			redColor.Println(what + " path not found")
+			redColor.Fprintln(os.Stderr, what+" path not found")
 			flag.PrintDefaults()
 			os.Exit(1)
 		}
@@ -55,19 +55,19 @@ func main() {
 
 	yml, err := config.ParseYMLConfig(config.ConfigPath)
 	if err != nil {
-		fmt.Printf("failed loading configuration: %v\n", red(err))
+		fmt.Fprintf(os.Stderr, "failed loading configuration: %v\n", red(err))
 		os.Exit(1)
 	}
 	config.YMLConfig = yml
 
 	config.TimeZoneLocation, err = time.LoadLocation(config.YMLConfig.Content.Timezone)
 	if err != nil {
-		fmt.Printf("failed loading time zone: %s\n", red(config.YMLConfig.Content.Timezone))
+		fmt.Fprintf(os.Stderr, "failed loading time zone %q: %v\n", config.YMLConfig.Content.Timezone, red(err))
 		os.Exit(1)
 	}
 
 	if err = engine.Spew(); err != nil {
-		fmt.Printf("failed parsing contents: %v\n", red(err))
+		fmt.Fprintf(os.Stderr, "failed parsing contents: %v\n", red(err))
 		os.Exit(1)
 	}
 

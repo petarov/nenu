@@ -17,7 +17,7 @@ type archivePageData struct {
 
 // SpewArchive generate site posts archive
 func SpewArchive(posts []*Post, templates *Templates) error {
-	fmt.Println("| Generating archive ...")
+	fmt.Println("| Generating archive...")
 
 	f, err := os.Create(filepath.Join(config.TempPath, "archive.html"))
 	if err != nil {

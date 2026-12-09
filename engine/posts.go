@@ -164,7 +164,7 @@ func SpewPosts(templates *Templates) ([]*Post, error) {
 			fmt.Println("|--> ", file.Name())
 			filenameClean := strings.ReplaceAll(file.Name(), ext, "")
 			if len(filenameClean) < 11 {
-				return nil, fmt.Errorf("%s unexpected file name. YYYY-mm-dd-title required", file.Name())
+				return nil, fmt.Errorf("%s: unexpected file name, want YYYY-MM-DD-title", file.Name())
 			}
 			filenameClean = filenameClean[11:]
 
@@ -173,12 +173,12 @@ func SpewPosts(templates *Templates) ([]*Post, error) {
 			post.filenameHTML = fmt.Sprintf("%s.html", filenameClean)
 			dirs := strings.Split(post.filename[:10], "-")
 			if len(dirs) != 3 {
-				return nil, fmt.Errorf("%s unexpected date prefix. YYYY-mm-dd required", post.filename)
+				return nil, fmt.Errorf("%s: unexpected date prefix, want YYYY-MM-DD", post.filename)
 			}
 			post.filepath = filepath.Join(dirs[0], dirs[1], dirs[2])
 			post.date, err = time.ParseInLocation(layout, post.filename[:10]+" 00:00:00", config.TimeZoneLocation)
 			if err != nil {
-				return nil, err
+				return nil, fmt.Errorf("%s: %w", post.filename, err)
 			}
 
 			post.IsIndex = false
@@ -215,7 +215,7 @@ func SpewPosts(templates *Templates) ([]*Post, error) {
 		}
 
 		if err = writePost(post, data, templates); err != nil {
-			return nil, err
+			return nil, fmt.Errorf("%s: %w", post.filename, err)
 		}
 
 		if post.IsPublish {
